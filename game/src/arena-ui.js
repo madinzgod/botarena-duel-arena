@@ -39,7 +39,7 @@ function seedBar(log) {
   </div>`;
 }
 
-function botCard(seatLabel, bot, bidRow, capacity, score, isWinner, tiedBid) {
+function botCard(seatLabel, bot, bidRow, capacity, score, isWinner, tiedBid, ordersWon) {
   const bidText = bidRow.bid === null ? 'PASS' : bidRow.bid;
   const verdict = isWinner ? '<span class="lime">★ WINS ORDER</span>'
     : bidRow.valid && tiedBid ? '<span class="muted">equal bid — Seat A priority</span>'
@@ -52,7 +52,7 @@ function botCard(seatLabel, bot, bidRow, capacity, score, isWinner, tiedBid) {
     <div class="bid">${bidText} <small>${bidRow.bid === null ? '' : 'pts bid'}</small></div>
     <div class="verdict">${verdict}</div>
     <div class="meter"><i style="width:${Math.round(capacity / 24 * 100)}%;background:${esc(bot.color || '#4cc9f0')}"></i></div>
-    <div class="stats"><div><span>Capacity</span> ${capacity}/24</div><div><span>Leg score</span> ${score}</div></div>
+    <div class="stats"><div><span>Capacity</span> ${capacity}/24</div><div><span>Leg score</span> ${score}</div><div><span>Orders won</span> ${ordersWon}</div></div>
   </section>`;
 }
 
@@ -118,6 +118,8 @@ function duelView(log, mode) {
   const totalSoFarA = rows.slice(0, step).reduce((s, r) => s + (r.winnerBotId === log.botAId ? r.profit : 0), 0);
   const totalSoFarB = rows.slice(0, step).reduce((s, r) => s + (r.winnerBotId === log.botBId ? r.profit : 0), 0);
   const recent = rows.slice(Math.max(0, step - 5), step);
+  const winsSoFar = (botId) => leg.rows.slice(0, row.index).filter((r) => r.winnerBotId === botId).length;
+  const nextOrders = leg.rows.slice(row.index, row.index + 5);
   const hero = mode === 'replay'
     ? `<div class="replay-hero"><div class="muted" style="font-weight:900;letter-spacing:.16em">REPLAY — REOPENED FROM SEED, STEPPED TO ORDER ${row.index} OF LEG ${row.leg}</div>
        <div class="seedhash">seed ${esc(log.seed)}<br><span class="hash">hash #${esc(log.hash)}</span></div>
@@ -126,7 +128,7 @@ function duelView(log, mode) {
   return `${hero}
   ${duelControls(mode)}
   <div class="versus">
-    ${botCard('Seat A · tie priority', botSeatA, row.seatA, row.capacityAfter[0], row.scoreAfter[0], row.winnerBotId === leg.seatAId, row.seatA.valid && row.seatA.bid === row.seatB.bid)}
+    ${botCard('Seat A · tie priority', botSeatA, row.seatA, row.capacityAfter[0], row.scoreAfter[0], row.winnerBotId === leg.seatAId, row.seatA.valid && row.seatA.bid === row.seatB.bid, winsSoFar(leg.seatAId))}
     <section class="ordercard">
       <div class="kicker">Leg ${row.leg} · delivery order</div>
       <div class="orderno">#${row.index} <span class="muted" style="font-size:26px">/ 30</span></div>
@@ -137,8 +139,11 @@ function duelView(log, mode) {
       </div>
       <div class="why">${esc(row.why)}</div>
       ${row.profit ? `<span class="profit">+${row.profit} profit = bid − cost</span>` : '<span class="profit" style="background:#39415f;color:#fff">no profit — nobody won</span>'}
+      <div class="nextqueue"><span>Next orders</span>${nextOrders.length
+        ? nextOrders.map((n) => `<i>#${n.index} · ${n.size}u · ≤${n.ceiling}</i>`).join('')
+        : '<i>leg complete — seats swap next</i>'}</div>
     </section>
-    ${botCard('Seat B', botSeatB, row.seatB, row.capacityAfter[1], row.scoreAfter[1], row.winnerBotId === leg.seatBId, row.seatB.valid && row.seatA.bid === row.seatB.bid)}
+    ${botCard('Seat B', botSeatB, row.seatB, row.capacityAfter[1], row.scoreAfter[1], row.winnerBotId === leg.seatBId, row.seatB.valid && row.seatA.bid === row.seatB.bid, winsSoFar(leg.seatBId))}
   </div>
   ${orderStrip(log, row.leg - 1, row.index)}
   <div class="scoreboard">
@@ -198,7 +203,8 @@ function compareView() {
     <tbody>${cmp.perOpponent.map((r) => `<tr><td><b style="color:${esc(r.opponent.color)}">${esc(r.opponent.name)}</b></td>
       <td>${r.scoreX}</td><td><b>${r.scoreY}</b></td>
       <td><b class="${r.diff >= 0 ? 'lime' : ''}" style="${r.diff < 0 ? 'color:#ff8fa3' : ''}">${r.diff >= 0 ? '+' : ''}${r.diff}</b></td>
-      <td>${r.oppScoreVsX} / ${r.oppScoreVsY}</td></tr>`).join('')}
+      <td>${r.oppScoreVsX} / ${r.oppScoreVsY}</td></tr>
+      <tr><td colspan="5" style="padding-top:0"><div class="diffbar"><i style="width:${Math.min(100, Math.abs(r.diff) / 7)}%;background:${r.diff >= 0 ? '#b8f135' : '#ff8fa3'}"></i></div></td></tr>`).join('')}
     </tbody></table></section>
   <div class="grid2">
     <section class="panel"><h2>Orders where the result changed</h2>
